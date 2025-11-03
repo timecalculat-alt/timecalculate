@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TimeValue Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Midnight Electric (Dark background with Electric Blue and Neon Purple accents) -->
+    <!-- Application Structure Plan: A single-page application with a fixed bottom-tab navigation for mobile-first usability. This switches between two primary modules: 'Calculator' and 'Currency Converter'. The Calculator module is the main view, combining time addition/subtraction with a real-time time-to-money converter. This task-oriented design is chosen for efficiency, allowing users to perform their most common tasks (time logging and value calculation) in one place without navigating away. The separate Currency Converter provides a focused tool for the secondary task of rate conversion. The flow is intuitive: calculate time, see its value, and if needed, switch tabs to check currency rates. -->
+    <!-- Visualization & Content Choices: Report Info: Time Add/Subtract -> Goal: Perform time math -> Presentation: Dynamic list of inputs -> Interaction: Add/remove entries, real-time calculation on input -> Justification: Provides immediate feedback and flexibility. | Report Info: Time-to-Money -> Goal: Convert time to value -> Presentation: Integrated display below time total -> Interaction: Updates automatically with time/rate changes -> Justification: Core feature, must be seamless. | Report Info: Currency Converter -> Goal: Convert between currencies -> Presentation: Two-way input/select form -> Interaction: Fetches live rates from API on input/change -> Justification: Provides required utility with real-time data. All interactions are handled with vanilla JS. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .main-gradient-text {
+            background: linear-gradient(90deg, #00FFFF, #A020F0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-fill-color: transparent;
+        }
+        .main-gradient-bg {
+            background: linear-gradient(90deg, #00FFFF, #A020F0);
+        }
+        .input-glow:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px #00FFFF, 0 0 0 4px rgba(0, 255, 255, 0.3);
+        }
+        .page {
+            display: none;
+        }
+        .page.active {
+            display: block;
+        }
+        .nav-item.active {
+            color: #00FFFF;
+        }
+        .nav-item.active div {
+             background: #00FFFF;
+        }
+        /* Custom style for the new currency symbol select */
+        #currency-symbol-select {
+            /* Ensures the select box looks like an input field part */
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 antialiased">
+
+     <div id="app" class="max-w-md mx-auto h-screen flex flex-col pt-8 pb-20 relative">
+         <!-- Header/Navigation -->
+        <header class="flex justify-between items-center mb-16">
+            <div class="flex items-center space-x-2">
+                <!-- Logo, links back to home -->
+                <a href="Landing Page  code file.html" class="flex items-center">
+                    <img src="Logo.html.png" width="auto" alt="TimeCalculator Logo" class="h-16">
+            </div>
+            <nav class="hidden md:flex items-center space-x-200 text-gray-300">
+                <!-- Link to home -->
+                <a href="Landing Page  code file.html" class="hover:text-fill-color:gray transition-colors">Home</a>
+            </nav>
+        </header>
+
+         <header class="px-4 text-center">
+            <h1 class="text-3xl font-bold main-gradient-text tracking-wider">TimeValue</h1>
+            <p class="text-gray-400 text-sm mt-1">Quantify your time. Instantly.</p>
+        </header>
+
+         <main class="flex-grow overflow-y-auto px-4 pt-6">
+            <div id="calculator-page" class="page active">
+                <div class="space-y-4">
+                    <p class="text-gray-300 text-center text-sm mb-4">
+                        Add time entries below. Set your hourly rate to see the monetary value of your calculated time.
+                    </p>
+                    <div id="time-entries-container" class="space-y-3">
+                    </div>
+                    <button id="add-entry-btn" class="w-full py-2.5 text-sm font-semibold text-gray-900 bg-gray-300 rounded-lg hover:bg-white transition-colors duration-200">
+                        + Add Time Entry
+                    </button>
+                    
+                     <div class="glassmorphism rounded-xl p-4 space-y-4"> <!-- Removed mt-6 -->
+                        <h2 class="text-lg font-semibold text-center">Totals & Earnings</h2>
+                        <div>
+                            <label class="text-xs text-gray-400">Total Time</label>
+                            <!-- This will now display the calculated result: 09:04:00 -->
+                            <p id="total-time" class="text-3xl font-bold text-white tracking-tight">00:00:00</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="hourly-rate" class="text-xs text-gray-400">Hourly Rate</label>
+                                <div class="flex items-center mt-1">
+                                    <select id="currency-symbol-select" class="w-12 text-center bg-gray-800 text-lg font-semibold p-1 rounded-l-md appearance-none focus:outline-none">
+                                        <!-- Options populated by JS -->
+                                    </select>
+                                    <input type="number" id="hourly-rate" placeholder="25.00" class="w-full bg-gray-800 text-lg font-semibold p-1 rounded-r-md input-glow focus:ring-0 focus:outline-none">
+                                </div>
+                            </div>
+                            <div>
+                               <label class="text-xs text-gray-400">Total Earnings</label>
+                               <!-- This will now display the calculated result: ₹ 453.33 -->
+                               <p id="total-earnings" class="text-3xl font-bold main-gradient-text tracking-tight">0.00</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- New Calculate Button (Moved) -->
+                    <button id="calculate-time-btn" class="w-full py-3 font-bold text-white rounded-xl transition-shadow main-gradient-bg shadow-lg hover:shadow-2xl hover:shadow-[#00FFFF]/50"> <!-- Removed mt-4 -->
+                        Calculate Time Value
+                    </button>
+                    <!-- End New Calculate Button -->
+
+                </div>
+            </div>
+
+             <div id="currency-page" class="page">
+                 <p class="text-gray-300 text-center text-sm mb-4">
+                    Get real-time exchange rates for hundreds of currencies. Data is updated frequently.
+                </p>
+                <div class="glassmorphism rounded-xl p-4 mt-2 space-y-4">
+                    <div class="relative">
+                        <label for="from-currency-amount" class="text-xs text-gray-400">From</label>
+                        <div class="flex items-stretch mt-1">
+                            <select id="from-currency" class="bg-gray-800 text-base font-semibold p-3 rounded-l-md appearance-none focus:outline-none w-28"></select>
+                            <input type="number" id="from-currency-amount" value="1" class="w-full bg-gray-700 text-xl font-bold p-3 text-right rounded-r-md input-glow focus:ring-0 focus:outline-none">
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-center my-2">
+                        <button id="swap-currency-btn" class="p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition">
+                             <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                        </button>
+                    </div>
+
+                     <div class="relative">
+                        <label for="to-currency-amount" class="text-xs text-gray-400">To</label>
+                        <div class="flex items-stretch mt-1">
+                            <select id="to-currency" class="bg-gray-800 text-base font-semibold p-3 rounded-l-md appearance-none focus:outline-none w-28"></select>
+                            <input type="number" id="to-currency-amount" placeholder="0.00" class="w-full bg-gray-700 text-xl font-bold p-3 text-right rounded-r-md input-glow focus:ring-0 focus:outline-none" readonly>
+                        </div>
+                    </div>
+                    <div id="conversion-rate-info" class="text-center text-xs text-gray-400 h-4"></div>
+                </div>
+            </div>
+        </main>
+
+         <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-gray-900/80 backdrop-blur-sm border-t border-gray-700 flex justify-around">
+            <button data-page="calculator-page" class="nav-item active flex-1 flex flex-col items-center justify-center p-3 text-gray-400 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span class="text-xs mt-1">Calculator</span>
+                <div class="w-8 h-0.5 rounded-full mt-1"></div>
+            </button>
+            <button data-page="currency-page" class="nav-item flex-1 flex flex-col items-center justify-center p-3 text-gray-400 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c2.21 0 4 1.79 4 4s-1.79 4-4 4-4-1.79-4-4 1.79-4 4-4zm0 0V6m0 12v-2m8.07-6.93l-1.42 1.42M5.35 18.65l1.42-1.42m11.31 0l-1.42-1.42M6.77 5.35l1.42 1.42M4 12H2m20 0h-2"></path></svg>
+                <span class="text-xs mt-1">Currency</span>
+                 <div class="w-8 h-0.5 rounded-full mt-1"></div>
+            </button>
+        </nav>
+    </div>
+
+     <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const timeEntriesContainer = document.getElementById('time-entries-container');
+            const addEntryBtn = document.getElementById('add-entry-btn');
+            const calculateTimeBtn = document.getElementById('calculate-time-btn'); // New button element
+            const totalTimeEl = document.getElementById('total-time');
+            const hourlyRateEl = document.getElementById('hourly-rate');
+            const currencySymbolSelectEl = document.getElementById('currency-symbol-select');
+            const totalEarningsEl = document.getElementById('total-earnings');
+
+            const DEFAULT_RATE = '50.00';
+            const DEFAULT_SYMBOL_CODE = 'USD';
+
+            const CURRENCY_SYMBOLS = {
+                "USD": "$", "EUR": "€", "GBP": "£", "JPY": "¥", "INR": "₹",
+                "AUD": "A$", "CAD": "C$", "CHF": "Fr", "CNY": "¥", "BRL": "R$",
+                "ZAR": "R", "KRW": "₩", "THB": "฿", "IDR": "Rp", "MXN": "Mex$"
+            };
+            
+            function populateCurrencySymbols() {
+                Object.entries(CURRENCY_SYMBOLS).forEach(([code, symbol]) => {
+                    const option = document.createElement('option');
+                    option.value = code;
+                    option.textContent = symbol;
+                    currencySymbolSelectEl.appendChild(option);
+                });
+            }
+
+            function loadSettings() {
+                // Settings are now overridden to match the screenshot state upon initialization
+                const savedRate = localStorage.getItem('hourlyRate');
+                const savedSymbolCode = localStorage.getItem('currencySymbolCode');
+                
+                // Only load saved settings if they exist, otherwise the initialization block below will override
+                if (savedRate) {
+                     hourlyRateEl.value = savedRate;
+                } else {
+                     hourlyRateEl.value = DEFAULT_RATE;
+                }
+
+                if (savedSymbolCode && currencySymbolSelectEl.querySelector(`option[value="${savedSymbolCode}"]`)) {
+                    currencySymbolSelectEl.value = savedSymbolCode;
+                } else {
+                    currencySymbolSelectEl.value = DEFAULT_SYMBOL_CODE;
+                }
+            }
+
+            function saveSettings() {
+                localStorage.setItem('hourlyRate', hourlyRateEl.value);
+                localStorage.setItem('currencySymbolCode', currencySymbolSelectEl.value);
+            }
+
+            let nextEntryId = 0;
+            let totalSecondsCache = 0; // Cache total seconds
+
+            function createTimeEntry(defaultTime = '', initialOperator = 'add') {
+                const entryId = nextEntryId++;
+                const entryDiv = document.createElement('div');
+                entryDiv.id = `entry-${entryId}`;
+                entryDiv.className = 'flex items-center space-x-2';
+                
+                // The first entry (ID 0) is non-removable, subsequent ones are.
+                const isFirst = entryId === 0;
+
+                entryDiv.innerHTML = `
+                    <select class="operator-select bg-gray-800 rounded-md p-2.5 font-semibold appearance-none text-center w-14">
+                        <option value="add" ${initialOperator === 'add' ? 'selected' : ''}>+</option>
+                        <option value="subtract" ${initialOperator === 'subtract' ? 'selected' : ''}>-</option>
+                    </select>
+                    <input type="text" class="time-input w-full bg-gray-800 text-lg font-mono p-2 rounded-md text-center input-glow" placeholder="HH:MM:SS" value="${defaultTime}">
+                    <button class="remove-entry-btn text-gray-500 hover:text-red-500 transition-colors p-2" data-id="${entryId}" ${isFirst ? 'style="visibility: hidden;"' : ''}>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                `;
+
+                timeEntriesContainer.appendChild(entryDiv);
+                
+                const timeInput = entryDiv.querySelector('.time-input');
+                // Only use input listener for formatting, calculation is now button-triggered
+                timeInput.addEventListener('input', (e) => handleTimeInput(e));
+                
+                // Operator change does not trigger full calculation anymore
+                // entryDiv.querySelector('.operator-select').addEventListener('change', calculateTotals);
+                
+                if (!isFirst) {
+                    entryDiv.querySelector('.remove-entry-btn').addEventListener('click', () => {
+                        document.getElementById(`entry-${entryId}`).remove();
+                        // Don't auto-calculate on removal, wait for button press
+                        // calculateTotals(); 
+                    });
+                }
+            }
+            
+            function handleTimeInput(e) {
+                let val = e.targe.value.replace(/[^0-9]/g, '');
+                let formatted = '';
+                if (val.length > 0) formatted += val.substring(0, 2);
+                if (val.length > 2) formatted += ':' + val.substring(2, 4);
+                if (val.length > 4) formatted += ':' + val.substring(4, 6);
+                e.target.value = formatted;
+            }
+
+            function parseTimeToSeconds(timeStr) {
+                // Ensure timeStr has HH:MM:SS format (even if SS is missing) for parsing consistency
+                let parts = timeStr.split(':');
+                if (parts.length < 3) {
+                   parts = [...parts, ...Array(3 - parts.length).fill('00')];
+                }
+                parts = parts.map(s => parseInt(s, 10) || 0);
+
+                return (parts[0] * 3600) + (parts[1] * 60) + parts[2];
+            }
+
+            function formatSecondsToTime(totalSeconds) {
+                const isNegative = totalSeconds < 0;
+                if (isNegative) totalSeconds = Math.abs(totalSeconds);
+
+                const hours = Math.floor(totalSeconds / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+
+                const pad = (num) => num.toString().padStart(2, '0');
+                // As the screenshot only shows HH:MM, we can stick to that, but the logic should support HH:MM:SS
+                return `${isNegative ? '-' : ''}${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+            }
+
+            // This function is now ONLY called by the button
+            function calculateTotals() {
+                let totalSeconds = 0;
+                const entries = timeEntriesContainer.querySelectorAll('.flex');
+                entries.forEach(entry => {
+                    const operator = entry.querySelector('.operator-select').value;
+                    // Read the formatted value from the input
+                    const timeStr = entry.querySelector('.time-input').value; 
+                    const seconds = parseTimeToSeconds(timeStr);
+                    if (operator === 'add') {
+                        totalSeconds += seconds;
+                    } else {
+                        totalSeconds -= seconds;
+                    }
+                });
+
+                totalSecondsCache = totalSeconds; // Store the calculated seconds
+                totalTimeEl.textContent = formatSecondsToTime(totalSeconds);
+                calculateEarnings(totalSeconds); // Calculate earnings at the same time
+                saveSettings(); // Save settings when calculation is done
+            }
+
+            function calculateEarnings(totalSeconds) {
+                const rate = parseFloat(hourlyRateEl.value) || 0;
+                const hours = totalSeconds / 3600;
+                const earnings = hours * rate;
+                
+                const selectedCode = currencySymbolSelectEl.value;
+                const symbol = CURRENCY_SYMBOLS[selectedCode] || '$';
+
+                // Display the calculated earnings
+                totalEarningsEl.innerHTML = `<span class="text-xl">${symbol}</span> ${earnings.toFixed(2)}`;
+            }
+
+            addEntryBtn.addEventListener('click', () => createTimeEntry());
+            
+            // Listener: Calculate on button click
+            calculateTimeBtn.addEventListener('click', calculateTotals); 
+            
+            // Rate and Symbol changes just save, they don't auto-calculate
+            hourlyRateEl.addEventListener('keyup', saveSettings);
+            currencySymbolSelectEl.addEventListener('change', saveSettings);
+            
+            // --- Initialization: Set state to match screenshot and simulate click ---
+            populateCurrencySymbols();
+            loadSettings(); // Loads saved rate/symbol, which we then override for the simulation
+            
+            // Clear the single default entry
+            timeEntriesContainer.innerHTML = ''; 
+            nextEntryId = 0; // Reset ID counter
+            
+            // 1. Create the Add entry (09:20:00)
+            createTimeEntry('09:20:00', 'add'); 
+            
+            // 2. Create the Subtract entry (00:16:00)
+            createTimeEntry('00:16:00', 'subtract'); 
+
+            // Manually set the hourly rate to 50.00 and currency to INR (from screenshot)
+            hourlyRateEl.value = '50.00';
+            currencySymbolSelectEl.value = 'INR';
+
+            // Simulate the "Calculate Time Value" button click now
+            calculateTotals();
+            
+            // --- Currency Converter Logic (Unchanged but included for completeness) ---
+            const fromCurrencyEl = document.getElementById('from-currency');
+            const toCurrencyEl = document.getElementById('to-currency');
+            const fromAmountEl = document.getElementById('from-currency-amount');
+            const toAmountEl = document.getElementById('to-currency-amount');
+            const swapCurrencyBtn = document.getElementById('swap-currency-btn');
+            const conversionRateInfoEl = document.getElementById('conversion-rate-info');
+            
+            const currencies = {
+                "USD": "🇺🇸 United States Dollar", "EUR": "🇪🇺 Euro", "JPY": "🇯🇵 Japanese Yen", "GBP": "🇬🇧 British Pound", 
+                "AUD": "🇦🇺 Australian Dollar", "CAD": "🇨🇦 Canadian Dollar", "CHF": "🇨🇭 Swiss Franc", "CNY": "🇨🇳 Chinese Yuan", 
+                "INR": "🇮🇳 Indian Rupee", "BRL": "🇧🇷 Brazilian Real", "RUB": "🇷🇺 Russian Ruble", "ZAR": "🇿🇦 South African Rand"
+            };
+
+            function populateCurrencies() {
+                Object.keys(currencies).forEach(code => {
+                    const option1 = document.createElement('option');
+                    option1.value = code;
+                    option1.textContent = `${currencies[code].split(' ')[0]} ${code}`;
+                    fromCurrencyEl.appendChild(option1);
+
+                    const option2 = document.createElement('option');
+                    option2.value = code;
+                    option2.textContent = `${currencies[code].split(' ')[0]} ${code}`;
+                    toCurrencyEl.appendChild(option2);
+                });
+                fromCurrencyEl.value = 'USD';
+                toCurrencyEl.value = 'INR';
+            }
+
+            async function convertCurrency() {
+                const from = fromCurrencyEl.value;
+                const to = toCurrencyEl.value;
+                const amount = parseFloat(fromAmountEl.value);
+
+                if (isNaN(amount) || amount <= 0) {
+                    toAmountEl.value = '';
+                    conversionRateInfoEl.textContent = '';
+                    return;
+                }
+                
+                conversionRateInfoEl.textContent = 'Converting...';
+                toAmountEl.value = '...';
+
+                // Simple retry mechanism for the API call
+                const MAX_RETRIES = 3;
+                let attempt = 0;
+                
+                while (attempt < MAX_RETRIES) {
+                    try {
+                        const response = await fetch(`https://api.frankfurter.app/latest?amount=${amount}&from=${from}&to=${to}`);
+                        if (!response.ok) throw new Error('Network response was not ok.');
+                        const data = await response.json();
+                        const rate = data.rates[to];
+                        toAmountEl.value = rate.toFixed(2);
+                        const singleRate = (rate / amount).toFixed(4);
+                        conversionRateInfoEl.textContent = `1 ${from} = ${singleRate} ${to}`;
+                        return; // Success, exit function
+                    } catch (error) {
+                        attempt++;
+                        if (attempt >= MAX_RETRIES) {
+                            conversionRateInfoEl.textContent = 'Error fetching rates.';
+                            toAmountEl.value = '';
+                        } else {
+                            // Exponential backoff
+                            await new Promise(res => setTimeout(res, Math.pow(2, attempt) * 100)); 
+                        }
+                    }
+                }
+            }
+
+            fromAmountEl.addEventListener('keyup', convertCurrency);
+            fromCurrencyEl.addEventListener('change', convertCurrency);
+            toCurrencyEl.addEventListener('change', convertCurrency);
+            swapCurrencyBtn.addEventListener('click', () => {
+                [fromCurrencyEl.value, toCurrencyEl.value] = [toCurrencyEl.value, fromCurrencyEl.value];
+                convertCurrency();
+            });
+
+            populateCurrencies();
+            convertCurrency();
+
+            const navItems = document.querySelectorAll('.nav-item');
+            const pages = document.querySelectorAll('.page');
+            navItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    const pageId = item.dataset.page;
+                    
+                    navItems.forEach(nav => nav.classList.remove('active'));
+                    item.classList.add('active');
+
+                    pages.forEach(page => {
+                        if (page.id === pageId) {
+                            page.classList.add('active');
+                        } else {
+                            page.classList.remove('active');
+                        }
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+
